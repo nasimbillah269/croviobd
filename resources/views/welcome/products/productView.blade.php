@@ -313,8 +313,25 @@
     .pd-related-title h3 { display: inline-flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; }
     .pd-related-title h3:before { content: ''; width: 5px; height: 24px; border-radius: 4px; background: linear-gradient(180deg, #ff005e, #ff3d84); }
 
+    /* mobile "select variation" hint */
+    .pd-variation-hint { display: none; }
+    @keyframes pdHintBounce {
+        0%, 100% { transform: translateY(0); opacity: 1; }
+        50% { transform: translateY(6px); opacity: .55; }
+    }
+
     @media (max-width: 991.98px) {
-        .pd-gallery { margin-bottom: 18px; }
+        .pd-gallery { margin-bottom: 18px; scroll-margin-top: 80px; }
+        .pd-variation-hint {
+            display: flex; flex-direction: column; align-items: center; gap: 2px;
+            margin: 14px auto 0; width: max-content; padding: 6px 18px;
+            border-radius: 999px; background: #fff0f5; color: #ff005e !important;
+            font-size: 13px; font-weight: 700; text-decoration: none !important;
+            transition: opacity .3s;
+        }
+        .pd-variation-hint i { font-size: 16px; animation: pdHintBounce 1.2s ease-in-out infinite; }
+        .pd-variation-hint.pd-hint-hide { opacity: 0; pointer-events: none; }
+        .productVariationBox { scroll-margin-top: 80px; }
     }
     @media (max-width: 767.98px) {
         .singleProductPage { padding-top: 12px; }
@@ -367,7 +384,14 @@
                                 @endforeach
                                 @endif
                           </div>
-                          
+
+                          @if($product->variation_status && $product->productAttibutes->count() > 0)
+                          <a href="javascript:void(0)" class="pd-variation-hint" aria-label="Select variation">
+                              <span>Select variation</span>
+                              <i class="fa-solid fa-angles-down"></i>
+                          </a>
+                          @endif
+
 
                           <!--<img class="xzoom4" id="xzoom-fancy" src="{{asset($product->image())}}" xoriginal="{{asset($product->image())}}" />-->
                       
@@ -620,8 +644,20 @@
                                 var mainImg = document.getElementById('xzoom-fancy');
                                 var defaultImage = mainImg ? mainImg.getAttribute('src') : '';
 
+                                var imageChanged = false;
+                                var isMobile = function(){ return window.matchMedia('(max-width: 991.98px)').matches; };
+                                var gallery = document.querySelector('.pd-gallery');
+                                var hint = document.querySelector('.pd-variation-hint');
+
+                                if(hint){
+                                    hint.addEventListener('click', function(){
+                                        box.scrollIntoView({behavior:'smooth', block:'start'});
+                                    });
+                                }
+
                                 function setMainImage(url){
                                     if(!mainImg || mainImg.getAttribute('src')===url) return;
+                                    imageChanged = true;
                                     mainImg.setAttribute('src', url);
                                     mainImg.setAttribute('xoriginal', url);
                                     document.querySelectorAll('.xzoom-thumbs .xzoom-gallery4').forEach(function(t){
@@ -706,10 +742,32 @@
                                             }
                                             options.forEach(function(o){ o.classList.remove('active'); });
                                             opt.classList.add('active');
+                                            imageChanged = false;
                                             updateUI();
+                                            if(hint){ hint.classList.add('pd-hint-hide'); }
+                                            //mobile: bring the selected variation's image into view
+                                            if(imageChanged && gallery && isMobile()){
+                                                gallery.scrollIntoView({behavior:'smooth', block:'start'});
+                                            }
                                         });
                                     });
                                 });
+
+                                //Default selection: first in-stock SKU (fallback: first SKU)
+                                var defaultSku = skuList.filter(function(s){ return s.quantity > 0; })[0] || skuList[0];
+                                if(defaultSku){
+                                    groups.forEach(function(g){
+                                        var opts = g.querySelectorAll('.variationOption');
+                                        var match = null;
+                                        opts.forEach(function(o){
+                                            if(!match && defaultSku.items.map(String).indexOf(String(o.getAttribute('data-item-id')))!==-1){ match = o; }
+                                        });
+                                        if(match){
+                                            opts.forEach(function(o){ o.classList.remove('active'); });
+                                            match.classList.add('active');
+                                        }
+                                    });
+                                }
 
                                 updateUI();
                             })();
